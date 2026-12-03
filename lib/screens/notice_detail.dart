@@ -18,6 +18,8 @@ import '../bloc/notice_content_bloc.dart';
 import '../global/global_functions.dart';
 import '../styles/notice_detail_consts.dart';
 
+enum _ShortlistAction { profiles, counts, cgpa }
+
 // ignore: must_be_immutable
 class NoticeDetail extends StatefulWidget {
   final NoticeIntro? noticeIntro;
@@ -44,34 +46,33 @@ class _NoticeDetailState extends State<NoticeDetail> {
   String? _noticeHtml;
   ShortlistProfiles? _profiles;
   bool _showProfiles = false;
+  bool _showCgpa = false;
   String? _renderedHtml;
   bool? _renderedDark;
   Timer? _profileRefresh;
   final _searchController = TextEditingController();
   bool _searchOpen = false;
 
-  bool get _isShortlist {
-    final title = widget.noticeIntro?.title?.toLowerCase() ?? '';
-    final content = _noticeHtml?.toLowerCase() ?? '';
-    return title.contains('shortlist') ||
-        content.contains('shortlist') ||
-        RegExp(r'\broom[\s-]+allotments?\b').hasMatch(title);
-  }
-
-  ShortlistProfiles _loadProfiles() {
+  ShortlistProfiles _loadProfiles({bool loadAcademicDetails = true}) {
     final existing = _profiles;
-    if (existing != null) return existing;
+    if (existing != null) {
+      if (loadAcademicDetails) unawaited(existing.loadAcademicDetails());
+      return existing;
+    }
     final profiles = ShortlistProfiles(_noticeHtml!);
     _profiles = profiles;
     profiles.addListener(() {
-      if (!_showProfiles || _profileRefresh?.isActive == true) return;
+      if ((!_showProfiles && !_showCgpa) || _profileRefresh?.isActive == true)
+        return;
       _profileRefresh = Timer(const Duration(seconds: 1), () {
-        if (mounted && _profiles == profiles && _showProfiles) {
+        if (mounted && _profiles == profiles && (_showProfiles || _showCgpa)) {
           setState(() {});
         }
       });
     });
-    if (profiles.hasLinks) unawaited(profiles.loadAcademicDetails());
+    if (profiles.hasLinks && loadAcademicDetails) {
+      unawaited(profiles.loadAcademicDetails());
+    }
     return profiles;
   }
 
@@ -80,22 +81,140 @@ class _NoticeDetailState extends State<NoticeDetail> {
       setState(() => _showProfiles = false);
       return;
     }
-    if (!_loadProfiles().hasLinks) {
+    if (_noticeHtml == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('No clearly labelled enrollment numbers found.'),
+        content: Text('Notice content is still loading. Please try again.'),
       ));
       return;
     }
-    setState(() => _showProfiles = true);
+    final profiles = _loadProfiles(loadAcademicDetails: false);
+    if (!profiles.hasLinks) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No eight-digit enrollment candidates found.'),
+      ));
+      return;
+    }
+    setState(() {
+      _showProfiles = true;
+    });
+    unawaited(profiles.loadAcademicDetails());
+  }
+
+  Future<void> _toggleCgpa() async {
+    if (_showCgpa) {
+      setState(() => _showCgpa = false);
+      return;
+    }
+    if (_noticeHtml == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Notice content is still loading. Please try again.'),
+      ));
+      return;
+    }
+    if (!_loadProfiles(loadAcademicDetails: false).hasLinks) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No eight-digit enrollment candidates found.'),
+      ));
+      return;
+    }
+    setState(() {
+      _showCgpa = true;
+    });
+    await _profiles!.loadCgpaDetails();
+  }
+
+  void _showCgpaHistory(String enrollment) {
+    final history = _profiles?.cgpaHistory(enrollment);
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('CGPA history · $enrollment'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history == null || history.entries.isEmpty
+              ? const Center(child: Text('CGPA/SGPA history unavailable'))
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.entries.reversed
+                      .map((entry) => ListTile(
+                            dense: true,
+                            title: Text('Semester ${entry.semester}'),
+                            subtitle: Text(
+                              'CGPA: ${entry.cgpa?.toStringAsFixed(2) ?? 'Unavailable'}  |  '
+                              'SGPA: ${entry.sgpa?.toStringAsFixed(2) ?? 'Unavailable'}',
+                            ),
+                          ))
+                      .toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'))
+        ],
+      ),
+    );
   }
 
   void _showCounts() {
+    if (_noticeHtml == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Notice content is still loading. Please try again.'),
+      ));
+      return;
+    }
     final profiles = _loadProfiles();
+    if (!profiles.hasLinks) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No eight-digit enrollment candidates found.'),
+      ));
+      return;
+    }
     showDialog<void>(
       context: context,
       builder: (_) => ShortlistCounts(profiles: profiles),
     );
   }
+
+  PopupMenuItem<_ShortlistAction> _shortlistMenuItem({
+    required _ShortlistAction action,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    bool selected = false,
+  }) =>
+      PopupMenuItem<_ShortlistAction>(
+        value: action,
+        height: 64,
+        child: SizedBox(
+          width: 250,
+          child: Row(
+            children: [
+              Icon(icon, color: globalBlueColor, size: 22),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.check, size: 19, color: globalBlueColor),
+              ],
+            ],
+          ),
+        ),
+      );
 
   Future<void> _applyNoticeSearch(String query) async {
     if (_noticeHtml == null) return;
@@ -263,27 +382,48 @@ class _NoticeDetailState extends State<NoticeDetail> {
                   icon: const Icon(Icons.search),
                   onPressed: _openNoticeSearch,
                 ),
-                PopupMenuButton<String>(
+                PopupMenuButton<_ShortlistAction>(
+                  tooltip: 'Student information',
+                  position: PopupMenuPosition.under,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                   onSelected: (action) {
-                    if (_noticeHtml == null || !_isShortlist) return;
-                    if (action == 'counts') {
-                      _showCounts();
-                    } else {
-                      _toggleProfiles();
+                    switch (action) {
+                      case _ShortlistAction.profiles:
+                        _toggleProfiles();
+                        break;
+                      case _ShortlistAction.counts:
+                        _showCounts();
+                        break;
+                      case _ShortlistAction.cgpa:
+                        unawaited(_toggleCgpa());
+                        break;
                     }
                   },
                   itemBuilder: (_) => [
-                    if (_noticeHtml != null && _isShortlist)
-                      const PopupMenuItem(
-                        value: 'counts',
-                        child: Text('Show counts'),
-                      ),
-                    PopupMenuItem(
-                      value: 'profiles',
-                      enabled: _isShortlist && _noticeHtml != null,
-                      child: Text(_showProfiles
-                          ? 'Hide student profiles'
-                          : 'Show student profiles'),
+                    _shortlistMenuItem(
+                      action: _ShortlistAction.profiles,
+                      icon: _showProfiles ? Icons.link : Icons.person_search,
+                      title: 'Student profiles',
+                      subtitle: _showProfiles
+                          ? 'Hide branch, year and semester details'
+                          : 'Show branch, year and semester details',
+                      selected: _showProfiles,
+                    ),
+                    _shortlistMenuItem(
+                      action: _ShortlistAction.counts,
+                      icon: Icons.table_chart_outlined,
+                      title: 'Show counts',
+                      subtitle: 'View detected entries by branch and room',
+                    ),
+                    _shortlistMenuItem(
+                      action: _ShortlistAction.cgpa,
+                      icon: Icons.school_outlined,
+                      title: _showCgpa ? 'Hide CGPA' : 'Show CGPA',
+                      subtitle: _showCgpa
+                          ? 'Hide CGPA values and semester history'
+                          : 'Link enrollment numbers and show CGPA history',
+                      selected: _showCgpa,
                     ),
                   ],
                 ),
@@ -408,11 +548,13 @@ class _NoticeDetailState extends State<NoticeDetail> {
   }
 
   String wrapHtmlHeaders(String originalHtml, {required bool dark}) {
-    final darkStyles = dark ? '''
+    final darkStyles = dark
+        ? '''
       html { color-scheme: dark; background: #16191e; color: #ebedf0; }
       body { background: #16191e; color: #ebedf0; }
       a { color: #9bc3ff; }
-    ''' : '';
+    '''
+        : '';
     return """
       <!DOCTYPE html>
       <html>
@@ -441,13 +583,25 @@ class _NoticeDetailState extends State<NoticeDetail> {
     final source = snapshot.data.content as String? ?? '';
     if (_noticeHtml != source) {
       _noticeHtml = source;
+      // The content stream rebuilds only the body. Refresh the parent after
+      // this frame so the app bar also sees the newly loaded shortlist.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
       _profileRefresh?.cancel();
       _profiles?.dispose();
       _profiles = null;
       _renderedHtml = null;
       _showProfiles = false;
+      _showCgpa = false;
     }
-    final content = _showProfiles ? _profiles?.markup ?? source : source;
+    final content = _showCgpa && _showProfiles
+        ? _profiles?.markupWithCgpa ?? source
+        : _showCgpa
+            ? _profiles?.cgpaMarkup ?? source
+            : _showProfiles
+                ? _profiles?.markup ?? source
+                : source;
     if (_renderedHtml == content && _renderedDark == dark) {
       return Container(child: webviewFromCreationParams(_webViewController));
     }
@@ -456,7 +610,7 @@ class _NoticeDetailState extends State<NoticeDetail> {
     final themeChanged = _renderedDark != dark;
     _renderedHtml = content;
     _renderedDark = dark;
-    if (!firstLoad && !themeChanged && _showProfiles) {
+    if (!firstLoad && !themeChanged && (_showProfiles || _showCgpa)) {
       // Replace the body in place so a progressing lookup preserves the scroll.
       // If the initial document is still loading, reload the full notice.
       unawaited(_updateWebView(content, modifiedHtml, dark: dark));
@@ -468,6 +622,16 @@ class _NoticeDetailState extends State<NoticeDetail> {
     delegate.setOnPageFinished((_) => unawaited(_refreshNoticeFormatting()));
     delegate.setOnNavigationRequest((navigation) async {
       final url = navigation.url;
+      final parsed = Uri.tryParse(url);
+      if (parsed?.scheme == 'noticeboardv2' && parsed?.host == 'cgpa-history') {
+        final enrollment = parsed?.pathSegments.isNotEmpty == true
+            ? parsed!.pathSegments.first
+            : '';
+        if (RegExp(r'^\d{8}$').hasMatch(enrollment)) {
+          _showCgpaHistory(enrollment);
+        }
+        return NavigationDecision.prevent;
+      }
       if (url.endsWith(".pdf") && !pdfAlreadyOpened) {
         pdfAlreadyOpened = true;
         if (await canLaunchUrlString(url)) {
@@ -495,7 +659,8 @@ class _NoticeDetailState extends State<NoticeDetail> {
     return Container(child: webviewFromCreationParams(_webViewController));
   }
 
-  Future<void> _updateWebView(String content, String fullHtml, {required bool dark}) async {
+  Future<void> _updateWebView(String content, String fullHtml,
+      {required bool dark}) async {
     try {
       await _webViewController.runJavaScript(
         'document.body.innerHTML = ${jsonEncode(content)};',

@@ -4,22 +4,25 @@ Noticeboard V2 is an unofficial, substantially modified Android app based on [IM
 
 This fork keeps the original Channel i noticeboard experience and adds tools for finding shortlist information, custom push alerts, backend status, and supported-version checks.
 
+Noticeboard V2 can be installed alongside IMG's original Channel i Noticeboard app from the Play Store. They are separate apps and keep their data independently.
+
 ## What the app includes
 
 ### Noticeboard features
 
 - Browse Channel i notices, search and filter the notice feed, and bookmark notices.
-- Open notices in the app and use **Find in notice** to search the open notice. Matching text is highlighted, and the arrows move between matches. 
-- Open shortlist tools from the notice menu when the title or body contains **shortlist**, or the title contains **room allotment**.
-- In shortlist notices, link recognized enrollment numbers to their Channel i student profiles. Choose **Show student profiles** to display available branch and year details alongside the links.
-- Choose **Show counts** to see recognized students, room totals when rooms are listed, and branch totals as profile lookups complete. Counts are based on the entries the app can recognize in that notice.
+- Open notices in the app and use **Find in notice** to search the open notice. Matches are highlighted, and the arrows move between them.
+- The notice's three-dot menu remains available on every notice. Student tools work when the notice contains detected eight-digit enrollment candidates;
+- **Show student profiles** resolves enrollment candidates through Channel i People Search, links recognized profiles, and displays available branch, year, and semester details.
+- **Show counts** displays detected enrollment candidates, verified student totals, branch totals, and room totals when room information is available.
+- **Show CGPA** displays detected enrollment numbers and shows each student's latest CGPA, and provides a separate history action for semester-wise CGPA and SGPA. This view does not add branch or year details.
 
-Shortlist parsing depends on the notice's labels and table layout. Some differently formatted entries may not be recognized. Branch and year lookups require a valid signed-in session and a successful Channel i People Search response.
+Enrollment detection scans the full notice text for eight-digit candidates, regardless of title or table headers. The CGPA view links candidates directly to their Channel i profile pages; profile details are resolved through People Search. Branch, year, and semester information and academic history are cached on the device for seven days. Cached profile details and cached CGPA results are shown together, while uncached CGPA lookups are fetched in batches. These lookups require a valid Channel i session and access to Channel i.
 
 ### Appearance
 
-- Choose **System**, **Light**, or **Dark** in **Profile > Theme**. The app follows your device theme by default and remembers your choice.
-- Highlighted notice text uses black or white based on the contrast with its background.
+- Choose **System**, **Light**, or **Dark** in **Profile > Theme**. The app follows your device theme by default and remembers your choice. Theme changes are animated, and the native launch background follows the selected appearance.
+- Highlighted notice text uses a contrasting black or white foreground based on the highlight color.
 
 ### Notifications
 

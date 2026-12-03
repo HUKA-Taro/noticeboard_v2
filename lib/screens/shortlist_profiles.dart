@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 
 import '../services/auth/auth_service.dart';
+import '../services/cgpa_lookup_service.dart';
 
 final _enrollment = RegExp(r'^\d{8}$');
 final _label = RegExp(
@@ -42,7 +44,9 @@ dom.Element? _parentTable(dom.Element element) {
 }
 
 class ShortlistProfiles extends ChangeNotifier {
-  ShortlistProfiles(String source) : _body = html.parse(source).body! {
+  ShortlistProfiles(String source)
+      : _source = source,
+        _body = html.parse(source).body! {
     String? sectionRoom;
     for (final element in _body.querySelectorAll('h1,h2,h3,h4,h5,h6,p,table')) {
       if (element.localName != 'table') {
@@ -129,23 +133,226 @@ class ShortlistProfiles extends ChangeNotifier {
         _entries.putIfAbsent(id, () => []).add(link);
       }
     }
+    _collectLinkedNumbers(_body);
     _linkLabelledNumbers(_body);
+    _linkUnlabelledNumbers(_body);
   }
 
   final dom.Element _body;
+  final String _source;
   final _entries = <String, List<dom.Element>>{};
   final _rooms = <String, Set<String>>{};
   final _branches = <String, String>{};
   final _finished = <String>{};
+  final _cgpa = <String, CgpaHistory>{};
+  final _cgpaFinished = <String>{};
   bool _disposed = false;
+  bool _academicLoadStarted = false;
+  bool _cgpaLoading = false;
   bool signInRequired = false;
   bool get hasLinks => _entries.isNotEmpty;
   int get total => _entries.length;
+  int get confirmed => _branches.length;
   int get pending => total - _finished.length;
   int get unavailable => _finished.length - _branches.length;
   int get unknownRooms =>
       _entries.keys.where((id) => !_rooms.containsKey(id)).length;
   String get markup => _body.innerHtml;
+  Iterable<String> get enrollmentNumbers => _entries.keys;
+  CgpaHistory? cgpaHistory(String id) => _cgpa[id];
+
+  String get cgpaMarkup => _renderCgpaMarkup(_source);
+  String get markupWithCgpa => _renderCgpaMarkup(markup);
+
+  Future<void> loadCgpaDetails() async {
+    if (_cgpaLoading || _disposed) return;
+    _cgpaLoading = true;
+    final lookup = CgpaLookupService();
+    final ids =
+        _entries.keys.where((id) => !_cgpaFinished.contains(id)).toList();
+    try {
+      // Resolve fresh local cache entries together so cached CGPA/SGPA is
+      // rendered in one pass. Only cache misses need the staggered API flow.
+      final cached =
+          await Future.wait(ids.map((id) => lookup.lookupCached(id)));
+      if (_disposed) return;
+      final uncached = <String>[];
+      for (var index = 0; index < ids.length; index++) {
+        final id = ids[index];
+        final history = cached[index];
+        if (history == null) {
+          uncached.add(id);
+        } else {
+          _cgpa[id] = history;
+          _cgpaFinished.add(id);
+        }
+      }
+      if (cached.any((history) => history != null)) notifyListeners();
+
+      for (var offset = 0; offset < uncached.length; offset += 4) {
+        final batch = uncached.skip(offset).take(4).toList();
+        final histories = await Future.wait(batch.map((id) async {
+          try {
+            return await lookup.lookup(id);
+          } catch (_) {
+            return null;
+          }
+        }));
+        if (_disposed) return;
+        for (var index = 0; index < batch.length; index++) {
+          final history = histories[index];
+          if (history != null) _cgpa[batch[index]] = history;
+          _cgpaFinished.add(batch[index]);
+        }
+        notifyListeners();
+        if (offset + 4 < uncached.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+      }
+    } finally {
+      _cgpaLoading = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  String _renderCgpaMarkup(String source) {
+    final body = html.parse(source).body!;
+    final linked = <String, List<dom.Element>>{};
+    final ids = _entries.keys.toSet();
+    final enrollmentPattern = RegExp(r'(?<!\d)(\d{8})(?!\d)');
+
+    void registerLink(String id, dom.Element link) {
+      linked.putIfAbsent(id, () => []).add(link);
+    }
+
+    dom.Element profileLink(String id) => dom.Element.tag('a')
+      ..attributes['href'] = 'https://channeli.in/student_profile/$id/'
+      ..text = id;
+
+    void addOriginalText(List<dom.Node> fragments, String text, String? href) {
+      if (text.isEmpty) return;
+      if (href != null && href.isNotEmpty) {
+        fragments.add(dom.Element.tag('a')
+          ..attributes['href'] = href
+          ..text = text);
+      } else {
+        fragments.add(dom.Text(text));
+      }
+    }
+
+    void visit(dom.Element element) {
+      if (const {'script', 'style'}.contains(element.localName)) return;
+      if (element.localName == 'a') {
+        final matches = enrollmentPattern
+            .allMatches(element.text)
+            .where((match) => ids.contains(match.group(1)))
+            .toList();
+        if (matches.isEmpty) return;
+        final raw = element.text;
+        final originalHref = element.attributes['href'];
+        final fragments = <dom.Node>[];
+        var cursor = 0;
+        for (final match in matches) {
+          addOriginalText(
+              fragments, raw.substring(cursor, match.start), originalHref);
+          final id = match.group(1)!;
+          final link = profileLink(id);
+          fragments.add(link);
+          registerLink(id, link);
+          cursor = match.end;
+        }
+        addOriginalText(fragments, raw.substring(cursor), originalHref);
+        final parent = element.parent;
+        if (parent != null) {
+          for (final fragment in fragments) {
+            parent.insertBefore(fragment, element);
+          }
+          element.remove();
+        } else {
+          element.nodes
+            ..clear()
+            ..addAll(fragments);
+        }
+        return;
+      }
+      for (final node in element.nodes.toList()) {
+        if (node is dom.Element) {
+          visit(node);
+        } else if (node is dom.Text) {
+          final matches = enrollmentPattern
+              .allMatches(node.text)
+              .where((match) => ids.contains(match.group(1)))
+              .toList();
+          if (matches.isEmpty) continue;
+          final raw = node.text;
+          final fragments = <dom.Node>[];
+          var cursor = 0;
+          for (final match in matches) {
+            fragments.add(dom.Text(raw.substring(cursor, match.start)));
+            final id = match.group(1)!;
+            final link = profileLink(id);
+            fragments.add(link);
+            registerLink(id, link);
+            cursor = match.end;
+          }
+          fragments.add(dom.Text(raw.substring(cursor)));
+          final index = element.nodes.indexOf(node);
+          final reference = index + 1 < element.nodes.length
+              ? element.nodes[index + 1]
+              : null;
+          node.remove();
+          for (final fragment in fragments)
+            element.insertBefore(fragment, reference);
+        }
+      }
+    }
+
+    visit(body);
+    for (final entry in linked.entries) {
+      for (final link in entry.value) {
+        final parent = link.parent;
+        if (parent == null) continue;
+        final children = parent.nodes;
+        final index = children.indexOf(link);
+        parent.insertBefore(
+            _cgpaBadge(entry.key),
+            index >= 0 && index + 1 < children.length
+                ? children[index + 1]
+                : null);
+      }
+    }
+    return body.innerHtml;
+  }
+
+  dom.Element _cgpaBadge(String id) {
+    final latest = _cgpa[id]?.latest;
+    final badge = dom.Element.tag('small')
+      ..attributes['style'] = 'margin-left:6px; white-space:nowrap;';
+    badge.append(dom.Text(
+        'CGPA (Sem ${latest?.semester ?? '—'}): ${latest?.cgpa?.toStringAsFixed(2) ?? (_cgpaFinished.contains(id) ? 'Unavailable' : 'Loading…')} | '));
+    badge.append(dom.Element.tag('a')
+      ..attributes['href'] = 'noticeboardv2://cgpa-history/$id'
+      ..text = 'History');
+    return badge;
+  }
+
+  void _collectLinkedNumbers(dom.Element element) {
+    if (const {'script', 'style'}.contains(element.localName)) return;
+    for (final child in element.children.toList()) {
+      if (child.localName == 'a') {
+        final ids = RegExp(r'(?<!\d)(\d{8})(?!\d)')
+            .allMatches(child.text)
+            .map((match) => match.group(1)!)
+            .toSet();
+        for (final id in ids) {
+          final links = _entries.putIfAbsent(id, () => []);
+          if (!links.contains(child)) links.add(child);
+        }
+      } else {
+        _collectLinkedNumbers(child);
+      }
+    }
+  }
 
   Map<String, int> _counts(Iterable<String> groups) {
     final counts = <String, int>{};
@@ -191,18 +398,75 @@ class ShortlistProfiles extends ChangeNotifier {
     }
   }
 
+  void _linkUnlabelledNumbers(dom.Element element) {
+    if (const {'a', 'script', 'style'}.contains(element.localName)) return;
+    for (final node in element.nodes.toList()) {
+      if (node is dom.Element) {
+        _linkUnlabelledNumbers(node);
+      } else if (node is dom.Text) {
+        final raw = node.text;
+        final matches =
+            RegExp(r'(?<![0-9])([0-9]{8})(?![0-9])').allMatches(raw).toList();
+        if (matches.isEmpty) continue;
+        var start = 0;
+        for (final match in matches) {
+          element.insertBefore(
+              dom.Text(raw.substring(start, match.start)), node);
+          final id = match.group(1)!;
+          final candidate = dom.Element.tag('span')..text = id;
+          element.insertBefore(candidate, node);
+          _entries.putIfAbsent(id, () => []).add(candidate);
+          start = match.end;
+        }
+        element.insertBefore(dom.Text(raw.substring(start)), node);
+        node.remove();
+      }
+    }
+  }
+
+  static final _cache = SharedPreferencesAsync();
+
+  Future<Map<String, dynamic>?> _cached(String id) async {
+    try {
+      final raw = await _cache.getString('student_lookup_v1_' + id);
+      if (raw == null) return null;
+      final entry = jsonDecode(raw) as Map<String, dynamic>;
+      final age = DateTime.now()
+          .toUtc()
+          .difference(DateTime.parse(entry['savedAt'] as String));
+      if (age.isNegative || age >= const Duration(days: 7)) return null;
+      return Map<String, dynamic>.from(entry['student'] as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> loadAcademicDetails() async {
+    if (_academicLoadStarted || _disposed) return;
+    _academicLoadStarted = true;
     final auth = AuthService();
     final client = http.Client();
     Future<String?>? refresh;
     var access = '';
     try {
+      final ids = <String>[];
+      for (final id in _entries.keys) {
+        final cached = await _cached(id);
+        if (_disposed) return;
+        if (cached != null) {
+          _applyStudent(id, cached);
+          _finished.add(id);
+        } else {
+          ids.add(id);
+        }
+      }
+      if (!_disposed) notifyListeners();
+      if (ids.isEmpty) return;
       access = (await auth.fetchAccessToken()).accessToken ?? '';
       if (access.isEmpty) {
         signInRequired = true;
         return;
       }
-      final ids = _entries.keys.toList();
       for (var offset = 0; offset < ids.length && !_disposed; offset += 4) {
         final batch = ids.skip(offset).take(4);
         await Future.wait(batch.map((id) async {
@@ -247,7 +511,7 @@ class ShortlistProfiles extends ChangeNotifier {
                 continue;
               }
               if (response.statusCode == 200) {
-                _addAcademicDetails(id, response.bodyBytes);
+                await _addAcademicDetails(id, response.bodyBytes);
                 return;
               }
               if (response.statusCode != 429 && response.statusCode < 500)
@@ -284,7 +548,7 @@ class ShortlistProfiles extends ChangeNotifier {
     }
   }
 
-  void _addAcademicDetails(String id, List<int> body) {
+  Future<void> _addAcademicDetails(String id, List<int> body) async {
     final result = jsonDecode(utf8.decode(body));
     final rows = result is Map ? result['results'] : result;
     if (rows is! List) return;
@@ -293,23 +557,46 @@ class ShortlistProfiles extends ChangeNotifier {
           id) {
         continue;
       }
-      final branch = row['branchName'];
-      if (branch is String && branch.trim().isNotEmpty) {
-        _branches[id] = branch.trim();
-      }
-      final parts = [
-        _branches[id] ?? 'Branch unavailable',
-        if (row['currentYear'] != null) "Year " + row['currentYear'].toString(),
-      ];
-      for (final link in _entries[id]!) {
-        final parent = link.parent!;
-        final line = dom.Element.tag('small')..text = parts.join(' \u00b7 ');
-        final index = parent.nodes.indexOf(link) + 1;
-        final next = index < parent.nodes.length ? parent.nodes[index] : null;
-        parent.insertBefore(dom.Element.tag('br'), next);
-        parent.insertBefore(line, next);
-      }
+      final student = <String, dynamic>{
+        'branchName': row['branchName'],
+        'currentYear': row['currentYear'],
+        'currentSemester': row['currentSemester'] ?? row['semester'],
+      };
+      try {
+        await _cache.setString(
+            'student_lookup_v1_' + id,
+            jsonEncode({
+              'savedAt': DateTime.now().toUtc().toIso8601String(),
+              'student': student,
+            }));
+      } catch (_) {}
+      if (!_disposed) _applyStudent(id, student);
       return;
+    }
+  }
+
+  void _applyStudent(String id, Map<String, dynamic> row) {
+    final branch = row['branchName'];
+    if (branch is String && branch.trim().isNotEmpty)
+      _branches[id] = branch.trim();
+    final parts = [
+      _branches[id] ?? 'Branch unavailable',
+      if (row['currentYear'] != null) 'Year ${row['currentYear']}',
+      if (row['currentSemester'] != null) 'Semester ${row['currentSemester']}',
+    ];
+    for (final candidate in _entries[id]!) {
+      dom.Element link = candidate;
+      if (candidate.localName != 'a') {
+        link = _link(id);
+        candidate.replaceWith(link);
+      }
+      final parent = link.parent;
+      if (parent == null) continue;
+      final line = dom.Element.tag('small')..text = parts.join(' · ');
+      final index = parent.nodes.indexOf(link) + 1;
+      final next = index < parent.nodes.length ? parent.nodes[index] : null;
+      parent.insertBefore(dom.Element.tag('br'), next);
+      parent.insertBefore(line, next);
     }
   }
 }

@@ -21,9 +21,11 @@ class ShortlistCounts extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!profiles.hasLinks)
-                    const Text('No labeled enrollment numbers were found.')
+                    const Text(
+                        'No eight-digit enrollment candidates were found.')
                   else ...[
-                    Text('Total students: ${profiles.total}'),
+                    Text('Enrollment candidates: ${profiles.total}'),
+                    Text('Verified student branches: ${profiles.confirmed}'),
                     if (rooms.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       const Text('By room'),

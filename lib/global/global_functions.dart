@@ -140,11 +140,7 @@ Center buildNoResults() {
 }
 
 Center buildErrorWidget(AsyncSnapshot snapshot) => Center(
-      child: Container(
-        width: 250.0,
-        height: 250.0,
-        child: Image.asset('assets/images/error.png'),
-      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: const [Icon(Icons.cloud_off_outlined, size: 48), SizedBox(height: 12), Text('Something went wrong'), SizedBox(height: 8), Text('Please try again.')]),
     );
 
 Icon screenPopIcon(Color color) {

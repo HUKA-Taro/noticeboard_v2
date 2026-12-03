@@ -65,6 +65,7 @@ class _ProfileAppUpdateState extends State<ProfileAppUpdate> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextButton(
+                style: TextButton.styleFrom(foregroundColor: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.primary : const Color(0xFF5288DA)),
                 onPressed: _checking ? null : _check,
                 child: Text(_checking ? 'Checking...' : 'Check for updates'),
               ),

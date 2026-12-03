@@ -1,5 +1,10 @@
 package com.img.noticeboard
 
+import android.app.UiModeManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,12 +15,39 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val choice = getSharedPreferences("appearance_native", MODE_PRIVATE).getString("mode", "system")
+        val dark = when (choice) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        window.setBackgroundDrawable(ColorDrawable(if (dark) Color.rgb(28, 29, 33) else Color.rgb(244, 247, 252)))
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         val policyCache = getSharedPreferences("app_version_policy", MODE_PRIVATE)
         MethodChannel(messenger, "channeli/app_info").setMethodCallHandler { call, result ->
             when (call.method) {
+                "setLaunchTheme" -> {
+                    val choice = call.argument<String>("mode") ?: "system"
+                    getSharedPreferences("appearance_native", MODE_PRIVATE).edit().putString("mode", choice).apply()
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        val manager = getSystemService(UiModeManager::class.java)
+                        // AUTO clears the per-package night override in Android's application-mode implementation.
+                        manager?.setApplicationNightMode(when (choice) {
+                            "light" -> UiModeManager.MODE_NIGHT_NO
+                            "dark" -> UiModeManager.MODE_NIGHT_YES
+                            else -> UiModeManager.MODE_NIGHT_AUTO
+                        })
+                    }
+                    val dark = choice == "dark" || (choice == "system" && (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+                    window.setBackgroundDrawable(ColorDrawable(if (dark) Color.rgb(28, 29, 33) else Color.rgb(244, 247, 252)))
+                    result.success(null)
+                }
                 "androidIdHash" -> {
                     val androidId = Settings.Secure.getString(
                         contentResolver, Settings.Secure.ANDROID_ID

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppTheme {
@@ -13,11 +14,21 @@ class AppTheme {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    await _syncLaunchTheme();
   }
 
   static Future<void> save(ThemeMode selection) async {
     await _preferences.setString(_key, selection.name);
     mode.value = selection;
+    await _syncLaunchTheme();
+  }
+
+  static Future<void> _syncLaunchTheme() async {
+    try {
+      await const MethodChannel('channeli/app_info').invokeMethod<void>('setLaunchTheme', {'mode': mode.value.name});
+    } catch (_) {
+      // Theme selection remains usable on platforms without the Android channel.
+    }
   }
 
   static final light = _theme(Brightness.light);

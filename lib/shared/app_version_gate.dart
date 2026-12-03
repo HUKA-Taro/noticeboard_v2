@@ -144,6 +144,8 @@ class _AppVersionGateState extends State<AppVersionGate> {
     if (_allowed) return widget.app();
     final required = _required;
     return MaterialApp(
+      themeAnimationDuration: const Duration(milliseconds: 350),
+      themeAnimationCurve: Curves.easeInOut,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

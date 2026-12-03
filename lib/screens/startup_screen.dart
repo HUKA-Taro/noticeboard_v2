@@ -17,6 +17,7 @@ class StartupScreen extends StatelessWidget {
           ? SystemUiOverlayStyle.light
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
+        backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1C1D21) : const Color(0xFFF4F7FC),
         body: SafeArea(
           child: Stack(
             children: [
