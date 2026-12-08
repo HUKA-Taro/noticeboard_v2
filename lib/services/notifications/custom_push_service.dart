@@ -15,6 +15,12 @@ class CustomPushService {
   static const _storage = FlutterSecureStorage();
   static Future<bool> enabled(String topic) async =>
       (await _storage.read(key: 'push_$topic')) != 'false';
+  static Future<bool> anyEnabled() async {
+    for (final topic in topics.keys) {
+      if (await enabled(topic)) return true;
+    }
+    return false;
+  }
   static Future<void> _save(String topic, bool value) =>
       _storage.write(key: 'push_$topic', value: value.toString());
 

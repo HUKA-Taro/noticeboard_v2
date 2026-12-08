@@ -85,24 +85,6 @@ class _NotificationSettingsState extends State<NotificationSettings>
     return _allowed;
   }
 
-  Future<void> _testNotification() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      if (!await _requestPermission() || !mounted) return;
-      await _notifications.invokeMethod<void>('show', {
-        'title': 'Noticeboard test notification',
-        'body': 'This notification was sent by the app.',
-      });
-    } catch (_) {
-      _error = 'Could not display the test notification.';
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _load() async {
     setState(() => _busy = true);
     try {
@@ -161,11 +143,6 @@ class _NotificationSettingsState extends State<NotificationSettings>
                     : (value) => _update(entry.key, value),
               ),
             const BackendStatusTile(),
-            ListTile(
-              leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Send test notification'),
-              onTap: _busy ? null : _testNotification,
-            ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.all(16),
