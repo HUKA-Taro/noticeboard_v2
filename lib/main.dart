@@ -58,7 +58,12 @@ Future<void> _initializeApp() async {
       final notification = message.notification;
       if (notification == null) return;
       try {
-        if (!await CustomPushService.enabled('noticeboard_v2_alerts')) return;
+        final isBackendStatus = message.data['type'] == 'backend_status';
+        if (isBackendStatus) {
+          if (!await CustomPushService.anyEnabled()) return;
+        } else if (!await CustomPushService.enabled('noticeboard_v2_alerts')) {
+          return;
+        }
         await notifications.invokeMethod('show', {
           'title': notification.title,
           'body': notification.body,
@@ -104,8 +109,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         }
       },
       child: MaterialApp(
-      themeAnimationDuration: const Duration(milliseconds: 350),
-      themeAnimationCurve: Curves.easeInOut,
+        themeAnimationDuration: const Duration(milliseconds: 350),
+        themeAnimationCurve: Curves.easeInOut,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,

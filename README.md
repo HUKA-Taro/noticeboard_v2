@@ -29,9 +29,10 @@ Enrollment detection scans the full notice text for eight-digit candidates, rega
 - Receive push alerts for new and updated notices through Firebase Cloud Messaging (FCM), including while Noticeboard V2 is open.
 - Control the **New and updated notices** alert in **Profile > Notification settings**. Alerts are enabled by default; Android notification permission is still required.
 - Check whether the custom notification checker is online and whether its notice feed is ready. The status refreshes every 30 seconds while the settings screen is open; you can also refresh it manually.
-- Use **Send test notification** in notification settings to check that Android can display an alert on this device. It creates a local test alert; it does not test the checker or prove that a remote push was delivered.
 
 Automatic push alerts depend on the separate [Channel i checker](https://github.com/HUKA-Taro/channeli-checker). It checks the supported Channel i feeds and sends FCM notifications when it detects a new or updated notice. If the checker is stopped, cannot reach Channel i, or cannot send through Firebase, automatic notice alerts may be delayed or unavailable. The app can still be used to browse notices when the checker is offline.
+
+Notice alerts and backend status notifications rely on a custom backend, which can also notify you when it goes offline or comes back online. Firebase Analytics collects its standard app activity data.
 
 Android may deliver notifications after the app is swiped away from Recents. If Android's app settings are used to force-stop Noticeboard V2, reopen the app to resume notification delivery.
 
