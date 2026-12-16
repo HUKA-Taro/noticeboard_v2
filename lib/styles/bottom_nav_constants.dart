@@ -10,10 +10,16 @@ BottomNavigationBarItem instituteNoticesBottomItem = BottomNavigationBarItem(
 
 BottomNavigationBarItem placementInternshipBottomItem = BottomNavigationBarItem(
   icon: Icon(Icons.school),
-  label: 'Placement and Internships',
+  label: 'Placement & Internship',
+);
+
+BottomNavigationBarItem peopleSearchBottomItem = BottomNavigationBarItem(
+  icon: Icon(Icons.groups_rounded, size: 26, semanticLabel: 'People Search'),
+  label: 'People',
+  tooltip: 'People Search',
 );
 
 TextStyle fixedBottomItemTextStyle = TextStyle(
-  color: Color(0xFFffffff),
-  fontSize: 12.0,
+  fontSize: 10.0,
+  fontWeight: FontWeight.w600,
 );

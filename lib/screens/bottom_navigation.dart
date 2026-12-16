@@ -7,6 +7,7 @@ import '../screens/list_notices.dart';
 import '../models/notice_intro.dart';
 import '../bloc/bottom_navigator_bloc.dart';
 import '../styles/bottom_nav_constants.dart';
+import 'people_search.dart';
 
 class MyBottomNavigationBar extends StatefulWidget {
   @override
@@ -32,6 +33,7 @@ class _MyBottomNavigationBarState extends State<MyBottomNavigationBar> {
         isSearch: false,
       ),
     ),
+    const PeopleSearchScreen(),
   ];
 
   void onItemTapped(int index) {
@@ -57,8 +59,7 @@ class _MyBottomNavigationBarState extends State<MyBottomNavigationBar> {
         );
         if (Platform.isAndroid) {
           SystemNavigator.pop();
-        } else {
-        }
+        } else {}
       },
       child: StreamBuilder<int>(
         initialData: 0,
@@ -71,14 +72,19 @@ class _MyBottomNavigationBarState extends State<MyBottomNavigationBar> {
             ),
             bottomNavigationBar: BottomNavigationBar(
               type: BottomNavigationBarType.fixed,
-              backgroundColor: globalBlueColor,
+              backgroundColor:
+                  Theme.of(context).bottomNavigationBarTheme.backgroundColor,
               items: <BottomNavigationBarItem>[
                 instituteNoticesBottomItem,
                 placementInternshipBottomItem,
+                peopleSearchBottomItem,
               ],
-              unselectedItemColor: Color(0XFFD4D4D4),
+              unselectedItemColor: Theme.of(context)
+                  .bottomNavigationBarTheme
+                  .unselectedItemColor,
               currentIndex: snapshot.data!,
-              fixedColor: globalWhiteColor,
+              fixedColor:
+                  Theme.of(context).bottomNavigationBarTheme.selectedItemColor,
               onTap: onItemTapped,
               iconSize: 25.0,
               unselectedLabelStyle: fixedBottomItemTextStyle,

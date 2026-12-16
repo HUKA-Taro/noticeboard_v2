@@ -94,13 +94,14 @@ Container buildSearchBar() {
   );
 }
 
-Widget buildFilterActive(bool filterActive) {
+Widget buildFilterActive(bool filterActive,
+    {Color color = const Color(0xFF5288da)}) {
   if (filterActive) {
     return Container(
       margin: EdgeInsets.only(top: 4.0),
       child: Stack(
         children: [
-          Icon(Icons.filter_list, color: Color(0xFF5288da), size: 30.0),
+          Icon(Icons.filter_list, color: color, size: 30.0),
           Align(
             alignment: Alignment.topRight,
             child: CircleAvatar(radius: 6.0, backgroundColor: Colors.red),
@@ -109,15 +110,18 @@ Widget buildFilterActive(bool filterActive) {
       ),
     );
   }
-  return Icon(Icons.filter_list, color: Color(0xFF5288da), size: 30.0);
+  return Icon(Icons.filter_list, color: color, size: 30.0);
 }
 
-Widget buildSearchFilterActive(bool filterActive) {
+Widget buildSearchFilterActive(
+  bool filterActive, {
+  Color color = const Color(0xFF5288DA),
+}) {
   if (filterActive) {
     return Container(
       child: Stack(
         children: [
-          Icon(Icons.filter_list, color: Color(0xFF5288da), size: 30.0),
+          Icon(Icons.filter_list, color: color, size: 30.0),
           Align(
             alignment: Alignment.topRight,
             child: CircleAvatar(radius: 6.0, backgroundColor: Colors.red),
@@ -126,7 +130,7 @@ Widget buildSearchFilterActive(bool filterActive) {
       ),
     );
   }
-  return Icon(Icons.filter_list, color: Color(0xFF5288da), size: 30.0);
+  return Icon(Icons.filter_list, color: color, size: 30.0);
 }
 
 Center buildNoResults() {
@@ -140,7 +144,13 @@ Center buildNoResults() {
 }
 
 Center buildErrorWidget(AsyncSnapshot snapshot) => Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: const [Icon(Icons.cloud_off_outlined, size: 48), SizedBox(height: 12), Text('Something went wrong'), SizedBox(height: 8), Text('Please try again.')]),
+      child: Column(mainAxisSize: MainAxisSize.min, children: const [
+        Icon(Icons.cloud_off_outlined, size: 48),
+        SizedBox(height: 12),
+        Text('Something went wrong'),
+        SizedBox(height: 8),
+        Text('Please try again.')
+      ]),
     );
 
 Icon screenPopIcon(Color color) {

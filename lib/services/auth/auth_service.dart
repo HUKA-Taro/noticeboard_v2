@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import '../device_registry.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:noticeboard/models/notification_token.dart';
@@ -10,10 +11,57 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthService {
   final storage = new FlutterSecureStorage();
+  DateTime? _recentSessionValidationAt;
+  String? _recentlyValidatedRefreshToken;
 
   Future<void> initHandle() async {
+    final refresh = await storage.read(key: 'refreshToken');
+    final access = await storage.read(key: 'accessToken');
+    final recentlyValidated = _recentSessionValidationAt;
+    if (refresh != null &&
+        refresh == _recentlyValidatedRefreshToken &&
+        access != null &&
+        access.isNotEmpty &&
+        recentlyValidated != null &&
+        DateTime.now().difference(recentlyValidated) <
+            const Duration(seconds: 30)) {
+      return;
+    }
     AccessToken accessTokenObj = await fetchAccessTokenFromRefresh();
     await storeAccessToken(accessTokenObj);
+  }
+
+  /// Validates a cached Channel i session before the app version gate.
+  /// Temporary server failures are surfaced without deleting saved credentials.
+  Future<bool> validateStoredSession() async {
+    final refreshToken = await storage.read(key: 'refreshToken');
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+    try {
+      final response = await http
+          .post(
+            Uri.parse(BASE_URL + EP_ACCESS_TOKEN),
+            headers: {CONTENT_TYPE_KEY: CONTENT_TYPE},
+            body: jsonEncode({'refresh': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        await storeAccessToken(AccessToken.fromJSON(jsonDecode(response.body)));
+        _recentlyValidatedRefreshToken = refreshToken;
+        _recentSessionValidationAt = DateTime.now();
+        return true;
+      }
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await deleteRefreshToken();
+        return false;
+      }
+      throw const AuthServerUnavailableException();
+    } on TimeoutException {
+      throw const AuthServerUnavailableException();
+    } on AuthServerUnavailableException {
+      rethrow;
+    } catch (_) {
+      throw const AuthServerUnavailableException();
+    }
   }
 
   Future<RefreshToken> fetchUserTokens(dynamic obj) async {
@@ -84,6 +132,13 @@ class AuthService {
     return RefreshToken(refreshToken: refreshToken);
   }
 
+  Future<bool> hasStoredSession() async {
+    final access = await storage.read(key: 'accessToken');
+    final refresh = await storage.read(key: 'refreshToken');
+    return (access != null && access.isNotEmpty) ||
+        (refresh != null && refresh.isNotEmpty);
+  }
+
   Future<String?> fetchNotificationIdentifier() async {
     String? notificationIdentifier =
         await storage.read(key: "notificationIdentifier");
@@ -97,6 +152,8 @@ class AuthService {
   }
 
   Future deleteRefreshToken() async {
+    _recentlyValidatedRefreshToken = null;
+    _recentSessionValidationAt = null;
     DeviceRegistry.instance.endSession();
     await storage.deleteAll();
   }
@@ -109,7 +166,7 @@ class AuthService {
       final http.Response postResponse = await http.post(
           Uri.parse(BASE_URL + EP_ACCESS_TOKEN),
           headers: {CONTENT_TYPE_KEY: CONTENT_TYPE},
-          body: jsonEncode(refreshObj));
+          body: jsonEncode(refreshObj)).timeout(const Duration(seconds: 10));
 
       if (postResponse.statusCode == 200) {
         return AccessToken.fromJSON(jsonDecode(postResponse.body));
@@ -139,8 +196,11 @@ class AuthService {
 
   Future<void> reportDeviceActivityOpened() async {
     try {
+      if (!await hasStoredSession()) return;
       final identity = await loadDeviceRegistryIdentity();
-      await DeviceRegistry.instance.opened(identity);
+      await DeviceRegistry.instance
+          .opened(identity)
+          .timeout(const Duration(seconds: 3));
     } catch (_) {
       // Device activity reporting must not affect app startup or navigation.
     }
@@ -243,4 +303,8 @@ class AuthService {
       throw Exception('Failure');
     }
   }
+}
+
+class AuthServerUnavailableException implements Exception {
+  const AuthServerUnavailableException();
 }

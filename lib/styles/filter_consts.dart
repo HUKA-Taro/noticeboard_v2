@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:noticeboard/global/global_functions.dart';
+import '../shared/app_theme.dart';
 
 var globalLightBlueColor = Color(0xFFedf4ff);
 var globalWhiteColor = Colors.white;
@@ -11,10 +12,10 @@ Divider filterDivider = Divider(thickness: 0.2, height: 7.0);
 
 Divider categoryDivider = Divider(height: 20.0, thickness: 0.2);
 
-CircleAvatar selectedCategoryIndicator = CircleAvatar(
-  radius: 5.0,
-  backgroundColor: globalBlueColor,
-);
+CircleAvatar selectedCategoryIndicator(BuildContext context) => CircleAvatar(
+      radius: 5.0,
+      backgroundColor: context.colors.primary,
+    );
 
 Text clearAllHeading = Text(
   'Clear all',

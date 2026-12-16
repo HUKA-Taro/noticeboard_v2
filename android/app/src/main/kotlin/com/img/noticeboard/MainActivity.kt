@@ -29,7 +29,6 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        val policyCache = getSharedPreferences("app_version_policy", MODE_PRIVATE)
         MethodChannel(messenger, "channeli/app_info").setMethodCallHandler { call, result ->
             when (call.method) {
                 "setLaunchTheme" -> {
@@ -65,11 +64,6 @@ class MainActivity : FlutterActivity() {
                     @Suppress("DEPRECATION")
                     val number = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                     result.success(number)
-                }
-                "readVersionPolicy" -> result.success(policyCache.getString("policy", null))
-                "writeVersionPolicy" -> {
-                    policyCache.edit().putString("policy", call.argument<String>("policy")).apply()
-                    result.success(null)
                 }
                 else -> result.notImplemented()
             }

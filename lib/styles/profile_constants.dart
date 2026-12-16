@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:noticeboard/global/global_functions.dart';
+import '../shared/app_theme.dart';
 
 var globalWhiteColor = Colors.white;
 
 TextStyle blackSuperBoldMediumSizeText =
     TextStyle(fontWeight: FontWeight.bold, fontSize: 24.0);
 
-TextStyle lightGreySmallSizeText =
-    TextStyle(color: Color(0xFF999999), fontSize: 12.0);
+TextStyle lightGreySmallSizeText = TextStyle(fontSize: 12.0);
 
-TextStyle boldMediumGreyMediumSizeText = TextStyle(
-    fontWeight: FontWeight.w400, color: Color(0xFF5288da), fontSize: 16.0);
+TextStyle boldMediumGreyMediumSizeText =
+    TextStyle(fontWeight: FontWeight.w400, fontSize: 16.0);
 
 SizedBox sizedBox(double height) {
   return SizedBox(
@@ -39,9 +39,9 @@ Icon aboutUsIcon = Icon(
   color: globalBlue,
 );
 
-Container divider(double width) {
+Container divider(BuildContext context, double width) {
   return Container(
-    color: Color(0xFF5288da),
+    color: context.colors.primary,
     width: width,
     height: 2.0,
   );

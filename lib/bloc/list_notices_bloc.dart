@@ -21,6 +21,7 @@ class ListNoticesBloc {
   bool hasMore = true;
   bool isLoading = false;
   bool filterVisibility = false;
+  bool _filtersApplied = false;
 
   String searchQuery = ''; // search
   bool isSearching = false; // search
@@ -195,21 +196,20 @@ class ListNoticesBloc {
     navigatorKey.currentState!
         .pushNamed(noticeDetailRoute,
             arguments: NoticeDetailArgument(
-                noticeIntro, listOfNotices, listNoticesBloc , false))
+                noticeIntro, listOfNotices, listNoticesBloc, false))
         .then((value) => updateUi(value as NoticeIntro?));
   }
 
   void swipeBetweenNoticeDetail(
-    NoticeIntro noticeIntro,
-    List<NoticeIntro?>? listOfNotices,
-    ListNoticesBloc listNoticesBloc,
-    bool goingToPrevNotice
-  ) {
+      NoticeIntro noticeIntro,
+      List<NoticeIntro?>? listOfNotices,
+      ListNoticesBloc listNoticesBloc,
+      bool goingToPrevNotice) {
     if (!noticeIntro.read!) markReadSink.add(noticeIntro);
     navigatorKey.currentState!
         .pushReplacementNamed(noticeDetailRoute,
             arguments: NoticeDetailArgument(
-                noticeIntro, listOfNotices, listNoticesBloc , goingToPrevNotice))
+                noticeIntro, listOfNotices, listNoticesBloc, goingToPrevNotice))
         .then((value) => updateUi(value as NoticeIntro?));
   }
 
@@ -224,11 +224,17 @@ class ListNoticesBloc {
         .add(PaginatedInfo(list: dynamicNoticeList, hasMore: hasMore));
   }
 
-  void searchHandler() async {
+  void searchHandler([String? query]) async {
+    if (query != null) {
+      searchQuery = query.trim();
+      isSearching = searchQuery.isNotEmpty;
+      _isSearchingSink.add(isSearching);
+    }
     page = 1;
     hasMore = true;
     lazyLoad = false;
     isLoading = false;
+    _selectSearchOrFilterMode();
     dynamicFetchNotices();
   }
 
@@ -385,18 +391,13 @@ class ListNoticesBloc {
     lazyLoad = false;
     isLoading = false;
     toggleVisibility();
+    _filtersApplied = value != null;
     if (value != null) {
       filterResult = value;
-      dynamicFetch = DynamicFetch.fetchSearchFilteredResults;
-      dynamicFetchNotices();
-    } else {
-      dynamicFetch = listNoticeMetaData!.dynamicFetch;
-      dynamicFetchNotices();
     }
-    if (dynamicFetch == DynamicFetch.fetchSearchFilteredResults)
-      _filterActiveSink.add(true);
-    else
-      _filterActiveSink.add(false);
+    _selectSearchOrFilterMode();
+    dynamicFetchNotices();
+    _filterActiveSink.add(_filtersApplied);
   }
 
   void applyFilters(FilterResult? value) async {
@@ -405,19 +406,25 @@ class ListNoticesBloc {
     lazyLoad = false;
     isLoading = false;
     toggleVisibility();
-
+    _filtersApplied = value != null;
     if (value != null) {
       filterResult = value;
+    }
+    _selectSearchOrFilterMode();
+    dynamicFetchNotices();
+    _filterActiveSink.add(_filtersApplied);
+  }
+
+  void _selectSearchOrFilterMode() {
+    if (searchQuery.trim().isNotEmpty) {
+      dynamicFetch = _filtersApplied
+          ? DynamicFetch.fetchSearchFilteredResults
+          : DynamicFetch.fetchSearchResults;
+    } else if (_filtersApplied && !listNoticeMetaData!.isSearch) {
       dynamicFetch = DynamicFetch.fetchFilterNotices;
-      dynamicFetchNotices();
     } else {
       dynamicFetch = listNoticeMetaData!.dynamicFetch;
-      dynamicFetchNotices();
     }
-    if (dynamicFetch == DynamicFetch.fetchFilterNotices)
-      _filterActiveSink.add(true);
-    else
-      _filterActiveSink.add(false);
   }
 
   void toggleVisibility() {
@@ -464,12 +471,11 @@ class ListNoticesBloc {
   }
 
   void updateUi(NoticeIntro? object) {
-    if(object != null){
-       dynamicNoticeList![dynamicNoticeList!
-        .indexWhere((noticeIntro) => noticeIntro!.id == object.id)] = object;
-    _listNoticesSink
-        .add(PaginatedInfo(list: dynamicNoticeList, hasMore: hasMore));
+    if (object != null) {
+      dynamicNoticeList![dynamicNoticeList!
+          .indexWhere((noticeIntro) => noticeIntro!.id == object.id)] = object;
+      _listNoticesSink
+          .add(PaginatedInfo(list: dynamicNoticeList, hasMore: hasMore));
     }
-
   }
 }

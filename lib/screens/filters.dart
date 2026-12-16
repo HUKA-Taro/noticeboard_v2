@@ -64,7 +64,13 @@ class _FiltersState extends State<Filters> {
                         onFilterClear();
                       });
                     },
-                    child: clearAllHeading,
+                    child: Text(
+                      'Clear all',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                      ).copyWith(color: context.colors.primary),
+                    ),
                   ),
                 ),
               ],
@@ -142,7 +148,7 @@ class _FiltersState extends State<Filters> {
                         );
                         _filtersBloc.globalSelectionSink.add(selection);
                       },
-                      activeColor: globalBlueColor,
+                      activeColor: context.colors.primary,
                     ),
                     Expanded(
                       child: Text(
@@ -175,7 +181,7 @@ class _FiltersState extends State<Filters> {
                               );
                               _filtersBloc.globalSelectionSink.add(selection);
                             },
-                            activeColor: globalBlueColor,
+                            activeColor: context.colors.primary,
                           ),
                           Expanded(
                             child: Text(
@@ -319,9 +325,24 @@ class _FiltersState extends State<Filters> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(start, style: dateTxtStyle),
-                              Text('|', style: dateTxtStyle),
-                              Text(end, style: dateTxtStyle),
+                              Text(
+                                start,
+                                style: const TextStyle().copyWith(
+                                  color: context.colors.primary,
+                                ),
+                              ),
+                              Text(
+                                '|',
+                                style: const TextStyle().copyWith(
+                                  color: context.colors.primary,
+                                ),
+                              ),
+                              Text(
+                                end,
+                                style: const TextStyle().copyWith(
+                                  color: context.colors.primary,
+                                ),
+                              ),
                               SizedBox(height: 10.0),
                               GestureDetector(
                                 onTap: () {
@@ -329,7 +350,12 @@ class _FiltersState extends State<Filters> {
                                     FilterEvents.resetDateRange,
                                   );
                                 },
-                                child: resetDate,
+                                child: Text(
+                                  'Reset Date filter',
+                                  style: TextStyle(
+                                    color: context.mutedText,
+                                  ),
+                                ),
                               ),
                             ],
                           );
@@ -369,7 +395,7 @@ class _FiltersState extends State<Filters> {
                 children: [
                   Text(categoryName!),
                   SizedBox(width: 10.0),
-                  selectedCategoryIndicator,
+                  selectedCategoryIndicator(context),
                 ],
               );
             }
@@ -387,7 +413,9 @@ class _FiltersState extends State<Filters> {
         valueListenable: isFilterSelected,
         builder: (BuildContext context, value, Widget? child) {
           return Container(
-            color: isFilterSelected.value ? globalBlue : context.noticeTint,
+            color: isFilterSelected.value
+                ? context.colors.primary
+                : context.noticeTint,
             child: Column(
               children: [
                 SizedBox(height: 15),
@@ -396,7 +424,7 @@ class _FiltersState extends State<Filters> {
                     'Apply',
                     style: TextStyle(
                       color: isFilterSelected.value
-                          ? Colors.white
+                          ? context.colors.onPrimary
                           : context.mutedText,
                       fontSize: 16.0,
                       fontWeight: FontWeight.w400,

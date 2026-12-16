@@ -41,15 +41,17 @@ class _ProfileState extends State<Profile> {
     final double _height = MediaQuery.of(context).size.height;
 
     return Scaffold(
+        backgroundColor: context.pageSurface,
         appBar: AppBar(
           leading: IconButton(
-            icon: screenPopIcon(context.colors.onSurface),
+            icon: screenPopIcon(context.appBarForeground),
             onPressed: () {
               previousRoute = profileRoute;
               navigatorKey.currentState!.pop(context);
             },
           ),
-          backgroundColor: context.pageSurface,
+          backgroundColor: context.appBarSurface,
+          foregroundColor: context.appBarForeground,
           elevation: 0,
         ),
         body: SingleChildScrollView(
@@ -88,17 +90,23 @@ class _ProfileState extends State<Profile> {
                                 noOverFlowTextContainer(
                                     _width,
                                     snapshot.data!.degreeName!,
-                                    lightGreySmallSizeText),
+                                    lightGreySmallSizeText.copyWith(
+                                      color: context.mutedText,
+                                    )),
                                 sizedBox(5.0),
                                 noOverFlowTextContainer(
                                     _width,
                                     snapshot.data!.currentYear!,
-                                    lightGreySmallSizeText),
+                                    lightGreySmallSizeText.copyWith(
+                                      color: context.mutedText,
+                                    )),
                                 sizedBox(5.0),
                                 noOverFlowTextContainer(
                                     _width,
                                     snapshot.data!.branchName!,
-                                    lightGreySmallSizeText)
+                                    lightGreySmallSizeText.copyWith(
+                                      color: context.mutedText,
+                                    ))
                               ],
                             );
                           } else if (snapshot.hasError) {
@@ -112,7 +120,7 @@ class _ProfileState extends State<Profile> {
                   buildMenuItem(
                       bookmarkIcon, 'Bookmarks', ProfileEvents.bookmarksEvent),
                   sizedBox(20.0),
-                  divider(_width),
+                  divider(context, _width),
                   sizedBox(20.0),
                   buildMenuItem(
                       feedbackIcon, 'Feedback', ProfileEvents.feedbackEvent),
@@ -120,7 +128,6 @@ class _ProfileState extends State<Profile> {
                   _profileSettingsItem(
                     icon: Icons.brightness_6_outlined,
                     title: 'Theme',
-                    subtitle: _themeLabel(AppTheme.mode.value),
                     onTap: _chooseTheme,
                   ),
                   sizedBox(20.0),
@@ -160,7 +167,9 @@ class _ProfileState extends State<Profile> {
           ),
           Text(
             text,
-            style: boldMediumGreyMediumSizeText,
+            style: boldMediumGreyMediumSizeText.copyWith(
+              color: context.colors.primary,
+            ),
           )
         ],
       ),
@@ -221,9 +230,19 @@ class _ProfileState extends State<Profile> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: boldMediumGreyMediumSizeText),
+                  Text(
+                    title,
+                    style: boldMediumGreyMediumSizeText.copyWith(
+                      color: context.colors.primary,
+                    ),
+                  ),
                   if (subtitle != null)
-                    Text(subtitle, style: lightGreySmallSizeText),
+                    Text(
+                      subtitle,
+                      style: lightGreySmallSizeText.copyWith(
+                        color: context.mutedText,
+                      ),
+                    ),
                 ],
               ),
             ),

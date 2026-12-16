@@ -190,7 +190,7 @@ class _NoticeDetailState extends State<NoticeDetail> {
           width: 250,
           child: Row(
             children: [
-              Icon(icon, color: globalBlueColor, size: 22),
+              Icon(icon, color: context.colors.primary, size: 22),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -209,7 +209,7 @@ class _NoticeDetailState extends State<NoticeDetail> {
               ),
               if (selected) ...[
                 const SizedBox(width: 8),
-                Icon(Icons.check, size: 19, color: globalBlueColor),
+                Icon(Icons.check, size: 19, color: context.colors.primary),
               ],
             ],
           ),
@@ -345,7 +345,7 @@ class _NoticeDetailState extends State<NoticeDetail> {
         elevation: 0.0,
         leadingWidth: 30.0,
         leading: IconButton(
-          icon: screenPopIcon(Colors.white),
+          icon: screenPopIcon(context.appBarForeground),
           onPressed: () {
             if (previousRoute == launchingRoute) {
               navigatorKey.currentState!
@@ -355,8 +355,8 @@ class _NoticeDetailState extends State<NoticeDetail> {
             }
           },
         ),
-        backgroundColor: globalBlueColor,
-        foregroundColor: Colors.white,
+        backgroundColor: context.appBarSurface,
+        foregroundColor: context.appBarForeground,
         centerTitle: false,
         actions: _searchOpen
             ? [
@@ -435,11 +435,11 @@ class _NoticeDetailState extends State<NoticeDetail> {
                 textInputAction: TextInputAction.search,
                 onChanged: _applyNoticeSearch,
                 onSubmitted: (_) => _moveNoticeSearch(1),
-                style: const TextStyle(color: Colors.white, fontSize: 18),
-                cursorColor: Colors.white,
-                decoration: const InputDecoration(
+                style: TextStyle(color: context.colors.onSurface, fontSize: 18),
+                cursorColor: context.colors.primary,
+                decoration: InputDecoration(
                   hintText: 'Find in notice',
-                  hintStyle: TextStyle(color: Colors.white70),
+                  hintStyle: TextStyle(color: context.mutedText),
                   border: InputBorder.none,
                   isDense: true,
                 ),
@@ -548,20 +548,21 @@ class _NoticeDetailState extends State<NoticeDetail> {
   }
 
   String wrapHtmlHeaders(String originalHtml, {required bool dark}) {
-    final darkStyles = dark
-        ? '''
-      html { color-scheme: dark; background: #16191e; color: #ebedf0; }
-      body { background: #16191e; color: #ebedf0; }
-      a { color: #9bc3ff; }
-    '''
-        : '';
+    final pageBackground = dark ? '#121821' : '#ffffff';
+    final pageText = dark ? '#f1f4f8' : '#202832';
+    final linkColor = dark ? '#9bc3ff' : '#245da8';
+    final themeStyles = '''
+      html { color-scheme: ${dark ? 'dark' : 'light'}; background: $pageBackground; color: $pageText; }
+      body { background: $pageBackground; color: $pageText; }
+      a { color: $linkColor; }
+    ''';
     return """
       <!DOCTYPE html>
       <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes">
           <style>
-            $darkStyles
+            $themeStyles
             body {
               font-family: sans-serif;
               font-size: 0.65em;

@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 
 class CustomPushService {
+  static const backendStatusTopic = 'noticeboard_v2_backend_status';
   static const topics = {
     'noticeboard_v2_alerts': 'New and updated notices',
   };
@@ -29,6 +30,20 @@ class CustomPushService {
   static Future<void> setEnabled(String topic, bool value) async {
     await _save(topic, value);
     await _sync(topic, value);
+    await _syncBackendStatusTopic(await anyEnabled());
+  }
+
+  static Future<void> _syncBackendStatusTopic(bool enabled) async {
+    if (!supported) return;
+    try {
+      if (enabled) {
+        await FirebaseMessaging.instance.subscribeToTopic(backendStatusTopic);
+      } else {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(backendStatusTopic);
+      }
+    } catch (error) {
+      debugPrint('Unable to sync backend status preference: ${error.runtimeType}');
+    }
   }
 
   static Future<void> _sync(String topic, bool value) async {
@@ -54,6 +69,7 @@ class CustomPushService {
         debugPrint('Unable to sync notification preference for $topic: $error');
       }
     }
+    await _syncBackendStatusTopic(await anyEnabled());
     // Checker availability alerts come from the Azure monitor. The status tile
     // still reads Firestore for an in-app status display; this service must not
     // raise a second local alert for the same outage/recovery transition.

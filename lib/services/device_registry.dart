@@ -73,6 +73,24 @@ class DeviceRegistry {
         return;
       }
 
+      String? appVersion;
+      int? buildNumber;
+      try {
+        appVersion = await _channel
+            .invokeMethod<String>('version')
+            .timeout(const Duration(seconds: 2));
+        buildNumber = await _channel
+            .invokeMethod<int>('buildNumber')
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // Activity timestamps remain useful when version metadata is unavailable.
+      }
+      if (appVersion != null &&
+          !RegExp(r'^\d+\.\d+\.\d+$').hasMatch(appVersion)) {
+        appVersion = null;
+      }
+      if (buildNumber != null && buildNumber <= 0) buildNumber = null;
+
       SharedPreferences? preferences;
       try {
         preferences = await SharedPreferences.getInstance();
@@ -94,6 +112,8 @@ class DeviceRegistry {
         'enrollmentNumber': enrollmentNumber,
         'lastSeenAt': FieldValue.serverTimestamp(),
         if (isSignIn) 'lastSignInAt': FieldValue.serverTimestamp(),
+        if (appVersion != null) 'appVersion': appVersion,
+        if (buildNumber != null) 'buildNumber': buildNumber,
       };
       final deviceFields = <String, dynamic>{
         ...accountFields,

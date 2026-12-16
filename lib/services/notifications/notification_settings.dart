@@ -125,8 +125,8 @@ class _NotificationSettingsState extends State<NotificationSettings>
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: context.pageSurface,
         appBar: AppBar(
-          backgroundColor: context.pageSurface,
-          foregroundColor: context.colors.onSurface,
+          backgroundColor: context.appBarSurface,
+          foregroundColor: context.appBarForeground,
           elevation: 0,
           title: const Text('Notification settings'),
         ),
